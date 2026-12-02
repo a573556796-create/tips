@@ -296,7 +296,7 @@ export default {
   },
   methods:{
     getUsers() {
-      this.$http.get('/list')
+      return this.$http.get('/list')
         .then(res => {
           let result = res.data
           localStorage.setItem('list1', JSON.stringify(result.list1))
@@ -571,14 +571,33 @@ export default {
     show1(){
       localStorage.setItem('list1', JSON.stringify(this.list1))
       this.getList()
+      // 只写本地不发服务器，刷新时 getUsers() 会从服务器把旧 isShow 盖回来
+      this.update().then(ok => {
+        if(!ok){
+          this.$message.error('没存到服务器，再点一次')
+          this.getUsers().then(() => this.getList())
+        }
+      })
     },
     show2(){
       localStorage.setItem('list2', JSON.stringify(this.list2))
       this.getList()
+      this.update().then(ok => {
+        if(!ok){
+          this.$message.error('没存到服务器，再点一次')
+          this.getUsers().then(() => this.getList())
+        }
+      })
     },
     show3(){
       localStorage.setItem('list3', JSON.stringify(this.list3))
       this.getList()
+      this.update().then(ok => {
+        if(!ok){
+          this.$message.error('没存到服务器，再点一次')
+          this.getUsers().then(() => this.getList())
+        }
+      })
     },
     count(){
       this.isPlus20=false
@@ -1509,13 +1528,19 @@ export default {
           this.list2[this.currentIndex].name = this.type2Name
           this.list2[this.currentIndex].daily = this.type2daily
           localStorage.setItem('list2', JSON.stringify(this.list2));
-          this.$message({
-              message: '修改成功',
-              type: 'success'
-          });
-          this.isEdit = false
-          this.isClosed = true
-          this.update()
+          // 和 sub1 一样：等服务器确认存上了再弹成功，失败就留着弹窗再点一次保存。
+          this.update().then(ok => {
+            if (ok) {
+              this.$message({
+                  message: '修改成功',
+                  type: 'success'
+              });
+              this.isEdit = false
+              this.isClosed = true
+            } else {
+              this.$message.error('没存到服务器，再点一次保存');
+            }
+          })
         }else{
           if(this.currentList==1){
             this.list1.splice(this.currentIndex, 1)
@@ -1600,6 +1625,10 @@ export default {
         list2: JSON.parse(localStorage.getItem("list2")),
         list3: JSON.parse(localStorage.getItem("list3")),
       }
+      // 注意：必须把这次保存的结果返回给调用方——以前这里发完就不管了，
+      // 调用方立刻弹“修改成功”，用户一刷新，浏览器会取消还没发完的请求，
+      // 服务器没收到新点数，下次打开 GET /list 又把旧点数盖回来。
+      // 现在返回 true/false，调用方等服务器确认后再弹成功，失败就提示重保存。
       return this.$http.post('/update1',{
         list:dataToSync
       })
@@ -1627,13 +1656,19 @@ export default {
           this.list3[this.currentIndex].ot = this.type3hr2
           this.list3[this.currentIndex].buzhu = this.type3hr3
           localStorage.setItem('list3', JSON.stringify(this.list3));
-          this.update()
-          this.$message({
-              message: '修改成功',
-              type: 'success'
-          });
-          this.isEdit = false
-          this.isClosed = true
+          // 和 sub1 一样：等服务器确认存上了再弹成功，失败就留着弹窗再点一次保存。
+          this.update().then(ok => {
+            if (ok) {
+              this.$message({
+                  message: '修改成功',
+                  type: 'success'
+              });
+              this.isEdit = false
+              this.isClosed = true
+            } else {
+              this.$message.error('没存到服务器，再点一次保存');
+            }
+          })
         }else{
           if(this.currentList==1){
             this.list1.splice(this.currentIndex, 1)
